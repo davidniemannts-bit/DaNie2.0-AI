@@ -25,7 +25,7 @@
 </section>
 <section class="app hidden" id="appView">
  <aside class="sidebar"><div class="side-brand"><div class="brand-icon">✦</div>DaNie <span class="gradient">AI</span></div><button class="new-chat" id="newChat">＋ &nbsp; Neuer Chat</button><div class="section-label">Deine Unterhaltungen</div><div class="history" id="history"></div><div class="user-box"><div class="user-avatar">●</div><div class="user-meta"><div class="user-email" id="userEmail"></div><div class="user-plan">Persönlicher Account</div></div><button class="logout" id="logout">Abmelden</button></div></aside>
- <main class="main"><header class="top"><div><strong>Dein KI-Chat</strong><div class="model">DaNie AI · Persönlicher Bereich</div></div><span class="status" id="status">● Verbunden</span></header>
+ <main class="main"><header class="top"><div><strong>Dein KI-Chat</strong><div class="model">DaNie AI · Persönlicher Bereich</div></div><div style="display:flex;align-items:center;gap:9px"><select id="provider" aria-label="KI-Anbieter" style="background:#172135;color:#e8edff;border:1px solid #35435d;border-radius:9px;padding:7px;font:12px DM Sans"><option value="claude">Claude</option><option value="openai">ChatGPT / OpenAI</option></select><span class="status" id="status">● Gastmodus</span></div></header>
  <section class="chat" id="chat"><div class="welcome" id="welcome"><div class="spark">✦</div><h1>Was möchtest du <span class="gradient">entdecken?</span></h1><p>Dein persönlicher KI-Bereich ist bereit. Womit kann ich dir helfen?</p><div class="suggestions"><button class="suggestion">💡 Erkläre mir ein schwieriges Thema einfach.</button><button class="suggestion">📝 Hilf mir, einen Projektplan zu erstellen.</button><button class="suggestion">💻 Schreibe eine moderne HTML-Seite.</button><button class="suggestion">🌍 Erzähle mir etwas Spannendes über das Weltall.</button></div></div><div class="messages" id="messages"></div></section>
  <div class="composer-wrap"><div class="composer"><textarea id="prompt" rows="1" placeholder="Schreibe eine Nachricht …"></textarea><button class="send" id="send" aria-label="Senden">➤</button></div><div class="hint">Prüfe wichtige Informationen immer selbst.</div></div></main>
 </section>
@@ -62,9 +62,11 @@ async function send(){
   const pending=addBubble('assistant','DaNie AI denkt nach …');
   try{
     if(!AI_ENDPOINT) throw new Error('Der KI-Dienst ist noch nicht verbunden. Supabase wird nicht benötigt. Für echte KI-Antworten muss AI_ENDPOINT in config.js auf einen KI-Backend-Endpunkt zeigen.');
-    const response=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation})});
-    if(!response.ok)throw new Error('KI-Server antwortet mit HTTP '+response.status);
-    const data=await response.json();
+    const provider=$('#provider').value;
+    if(AI_ENDPOINT.includes('YOUR-WORKER-NAME')) throw new Error('Die Worker-Adresse fehlt noch in config.js. Der KI-Server wurde noch nicht verbunden.');
+    const response=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,messages:conversation})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||('KI-Server antwortet mit HTTP '+response.status));
     const answer=data.reply||data.choices?.[0]?.message?.content;
     if(!answer)throw new Error('Unerwartetes Antwortformat des KI-Servers.');
     pending.textContent=answer;conversation.push({role:'assistant',content:answer});
