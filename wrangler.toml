@@ -1,3 +1,3 @@
-name = "danie-ai-openai"
+name = "danie-ai-gemini"
 main = "worker/index.js"
 compatibility_date = "2026-12-15"
