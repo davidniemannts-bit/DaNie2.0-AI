@@ -47,7 +47,7 @@ async function callClaude(messages, env) {
       "content-type":"application/json"
     },
     body:JSON.stringify({
-      model:env.ANTHROPIC_MODEL || "claude-opus-5-5",
+      model:env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
       system:SYSTEM_PROMPT,
       messages,
       max_tokens:1200
@@ -61,13 +61,14 @@ async function callClaude(messages, env) {
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null,{headers:cors});
+    if (request.method === "GET") return json({ok:true,service:"DaNie AI Worker",providers:["claude","openai"]});
     if (request.method !== "POST") return json({error:"Method not allowed"},405);
     try {
       const body = await request.json();
       if (!Array.isArray(body.messages) || body.messages.length === 0) return json({error:"Keine Chatnachrichten erhalten."},400);
       const messages = cleanMessages(body.messages);
       if (!messages.length) return json({error:"Keine gültigen Chatnachrichten."},400);
-      const provider = (env.AI_PROVIDER || "openai").toLowerCase();
+      const provider = String(body.provider || env.AI_PROVIDER || "openai").toLowerCase();
       if (provider === "claude") return await callClaude(messages,env);
       if (provider === "openai") return await callOpenAI(messages,env);
       return json({error:"Unbekannter AI_PROVIDER. Erlaubt sind openai oder claude."},400);
