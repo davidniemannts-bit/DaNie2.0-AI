@@ -1,31 +1,36 @@
 # DaNie2.0 AI
 
-A responsive German-language AI chatbot interface.
+Modern responsive AI chat web app with real account registration, login, email verification, password reset and private chat history.
 
-## Start
+## 1. Configure Supabase authentication
 
-Open `index.html` in a browser. The app works immediately in **Demo-Modus** without an account or API key.
+1. Create a project at https://supabase.com/.
+2. In **Project Settings → API**, copy the Project URL and the anon/publishable key.
+3. Edit `config.js` and replace the two `YOUR_...` placeholders.
+4. In Supabase **Authentication → URL Configuration**, set your deployed site as the Site URL and add it to Redirect URLs.
+5. In **Authentication → Providers → Email**, keep Email enabled. Enable email confirmation if you want verified email addresses before sign-in.
 
-## Connect an AI model
+The browser key is a public anon/publishable key, not a secret. Never use a `service_role` key in frontend code.
 
-1. Open **KI-Einstellungen**.
-2. Enter an OpenAI-compatible Chat Completions endpoint.
-3. Enter the model name and, if needed, an API key.
-4. Select **Übernehmen**.
+## 2. Create private chat storage
 
-The app sends requests to the endpoint configured by the user. The API key is held only in page memory and is not saved to local storage.
+Open Supabase **SQL Editor**, paste all of `supabase-schema.sql`, and run it. The table uses Row Level Security policies so each signed-in user can access only their own chats.
 
-> **Security note:** This browser-only connection is intended for private testing. Anyone using a publicly deployed page can inspect browser requests and obtain a key entered there. Never put a valuable or private API key into a public frontend. For a public production deployment, route requests through a backend/serverless function and keep the provider key in a server-side environment variable. The provider must also allow browser requests (CORS) for direct testing.
+## 3. Run / deploy
 
-## Deploy
+Open `index.html` through a local static server or deploy the repository with GitHub Pages (Settings → Pages → Deploy from a branch → `main` → `/(root)`). Use HTTPS for deployed sites.
 
-This is a static website. It can be hosted on GitHub Pages or any static web host:
+## 4. Connect the actual AI
 
-1. In the repository, open **Settings → Pages**.
-2. Under **Build and deployment**, choose **Deploy from a branch**.
-3. Select branch **main** and folder **/(root)**, then save.
-4. Wait for GitHub Pages to publish the site.
+Authentication and per-user chat storage work independently from the AI model. For real model responses, deploy a backend endpoint and set `AI_ENDPOINT` in `config.js` to that URL. The endpoint receives JSON `{ "messages": [...] }` and a Supabase access token in the Authorization header; it should validate the token server-side and return JSON `{ "reply": "..." }`.
 
-## Files
+**Important:** Do not call an AI provider directly from this public browser app with a secret API key. Keep provider keys in backend environment variables. The chat UI deliberately does not store or expose an AI provider key.
 
-- `index.html` — complete responsive chatbot interface and demo mode.
+## Features
+
+- Modern responsive dark interface
+- Real Supabase email/password sign-up and sign-in
+- Email confirmation flow and password reset
+- Session persistence and sign-out
+- Private, account-scoped chat history with Supabase Row Level Security
+- Backend-ready AI endpoint integration
