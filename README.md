@@ -1,36 +1,44 @@
-# DaNie2.0 AI
+# DaNie AI
 
-Modern responsive AI chat web app with real account registration, login, email verification, password reset and private chat history.
+A modern guest-first AI chat interface powered by the OpenAI API. No Supabase account or chat database is required. Guest conversations exist only in the current browser session and are not saved.
 
-## 1. Configure Supabase authentication
+## OpenAI connection (required for live AI replies)
 
-1. Create a project at https://supabase.com/.
-2. In **Project Settings → API**, copy the Project URL and the anon/publishable key.
-3. Edit `config.js` and replace the two `YOUR_...` placeholders.
-4. In Supabase **Authentication → URL Configuration**, set your deployed site as the Site URL and add it to Redirect URLs.
-5. In **Authentication → Providers → Email**, keep Email enabled. Enable email confirmation if you want verified email addresses before sign-in.
+The repository includes a Cloudflare Worker proxy in `worker/index.js`. It sends chat messages to OpenAI's Responses API. The OpenAI API key stays on the server and must never be placed in `index.html` or `config.js`.
 
-The browser key is a public anon/publishable key, not a secret. Never use a `service_role` key in frontend code.
+1. Have a parent/guardian or authorized adult manage the OpenAI API account, API key and billing. ChatGPT subscriptions and API usage are billed separately.
+2. Deploy this repository's Worker using Cloudflare Workers. The Worker entry point is `worker/index.js`; `wrangler.toml` is included.
+3. In the Worker settings, add a secret named `OPENAI_API_KEY` containing the API key. Do not commit the key to GitHub.
+4. Copy the deployed Worker URL (it ends in `.workers.dev`).
+5. Edit `config.js` and replace `https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev` with that exact Worker URL.
+6. Redeploy or reload the website.
 
-## 2. Create private chat storage
+The browser sends `{ "messages": [...] }` to the Worker. The Worker returns `{ "reply": "..." }`.
 
-Open Supabase **SQL Editor**, paste all of `supabase-schema.sql`, and run it. The table uses Row Level Security policies so each signed-in user can access only their own chats.
+## Important
 
-## 3. Run / deploy
+- A ChatGPT Plus/Free subscription does not automatically provide API access or API credits. API usage is billed separately by OpenAI.
+- Keep the API key only in the Worker secret store.
+- The Worker endpoint is publicly reachable. Before sharing the app widely, add request rate limiting and usage limits to prevent unexpected API charges.
+- Guest chat history is not persisted. Refreshing or closing the page clears the conversation.
+- No Supabase configuration is needed.
 
-Open `index.html` through a local static server or deploy the repository with GitHub Pages (Settings → Pages → Deploy from a branch → `main` → `/(root)`). Use HTTPS for deployed sites.
+## Deploying the Worker
 
-## 4. Connect the actual AI
+Install Wrangler and authenticate with the Cloudflare account that will host the Worker, then from the repository root run:
 
-Authentication and per-user chat storage work independently from the AI model. For real model responses, deploy a backend endpoint and set `AI_ENDPOINT` in `config.js` to that URL. The endpoint receives JSON `{ "messages": [...] }` and a Supabase access token in the Authorization header; it should validate the token server-side and return JSON `{ "reply": "..." }`.
+```bash
+npx wrangler secret put OPENAI_API_KEY
+npx wrangler deploy
+```
 
-**Important:** Do not call an AI provider directly from this public browser app with a secret API key. Keep provider keys in backend environment variables. The chat UI deliberately does not store or expose an AI provider key.
+After deployment, set `AI_ENDPOINT` in `config.js` to the Worker URL and publish the updated site.
 
 ## Features
 
-- Modern responsive dark interface
-- Real Supabase email/password sign-up and sign-in
-- Email confirmation flow and password reset
-- Session persistence and sign-out
-- Private, account-scoped chat history with Supabase Row Level Security
-- Backend-ready AI endpoint integration
+- Modern responsive chat interface
+- Guest access without registration
+- No Supabase dependency
+- No saved chat history
+- OpenAI Responses API integration through a server-side Worker
+- API key kept out of public frontend code
