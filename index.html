@@ -30,30 +30,53 @@
  <div class="composer-wrap"><div class="composer"><textarea id="prompt" rows="1" placeholder="Schreibe eine Nachricht …"></textarea><button class="send" id="send" aria-label="Senden">➤</button></div><div class="hint">Prüfe wichtige Informationen immer selbst.</div></div></main>
 </section>
 <script type="module">
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { SUPABASE_URL, SUPABASE_ANON_KEY, AI_ENDPOINT } from './config.js';
+import { AI_ENDPOINT } from './config.js';
 const $=s=>document.querySelector(s);
-const configured=SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length>20 && !SUPABASE_URL.includes('YOUR_') && !SUPABASE_ANON_KEY.includes('YOUR_');
-const supabase=configured?createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
-let mode='login',user=null,guestMode=false,activeId=null,conversation=[],busy=false;
-function notice(message,type=''){const el=$('#authNotice');el.textContent=message;el.className='notice '+type}
-function setMode(next){mode=next;const signup=next==='signup';$('#loginTab').classList.toggle('active',!signup);$('#signupTab').classList.toggle('active',signup);$('#nameField').classList.toggle('hidden',!signup);$('#authTitle').textContent=signup?'Konto erstellen':'Willkommen zurück';$('#authSub').textContent=signup?'Erstelle deinen persönlichen Zugang zu DaNie AI.':'Melde dich an und setze deine Unterhaltungen fort.';$('#authSubmit').textContent=signup?'Konto erstellen':'Anmelden';$('#forgot').classList.toggle('hidden',signup);$('#password').autocomplete=signup?'new-password':'current-password';notice('')}
-$('#loginTab').onclick=()=>setMode('login');$('#signupTab').onclick=()=>setMode('signup');
-function showApp(){ $('#authView').classList.add('hidden');$('#appView').classList.remove('hidden');$('#userEmail').textContent=guestMode?'Gastmodus':(user?.email||'');$('#history').innerHTML='';if(user&&!guestMode)loadChats() }
-function showAuth(){guestMode=false;$('#appView').classList.add('hidden');$('#authView').classList.remove('hidden') }
-async function refreshSession(){if(!supabase){showAuth();$('#setupNotice').classList.remove('hidden');return}const {data:{session}}=await supabase.auth.getSession();user=session?.user||null;if(user)showApp();else showAuth()}
-$('#authForm').addEventListener('submit',async e=>{e.preventDefault();if(!supabase){notice('Bitte zuerst Supabase in config.js konfigurieren. Siehe README.md.','error');return}const btn=$('#authSubmit');btn.disabled=true;btn.textContent='Einen Moment …';const email=$('#email').value.trim(),password=$('#password').value;try{if(mode==='signup'){const {data,error}=await supabase.auth.signUp({email,password,options:{data:{full_name:$('#fullName').value.trim()}}});if(error)throw error;if(data.session){user=data.user;showApp()}else notice('Fast geschafft! Bitte bestätige deine E-Mail über den Link in deinem Postfach.','success')}else{const {data,error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;user=data.user;showApp()}}catch(err){notice(err.message||'Anmeldung fehlgeschlagen.','error')}finally{btn.disabled=false;btn.textContent=mode==='signup'?'Konto erstellen':'Anmelden'}});
-$('#forgot').onclick=async()=>{if(!supabase){notice('Supabase ist noch nicht eingerichtet.','error');return}const email=$('#email').value.trim();if(!email){notice('Bitte gib zuerst deine E-Mail-Adresse ein.','error');return}const {error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});notice(error?error.message:'Wenn ein Konto zu dieser Adresse existiert, wurde ein Link zum Zurücksetzen versendet.',error?'error':'success')};
-$('#guestBtn').onclick=()=>{guestMode=true;user=null;activeId=null;conversation=[];renderMessages();showApp();$('#status').textContent='● Gastmodus · kein Verlauf'};
-$('#logout').onclick=async()=>{if(supabase)await supabase.auth.signOut();user=null;guestMode=false;activeId=null;conversation=[];showAuth();setMode('login')};
-supabase?.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;if(user&&$('#appView').classList.contains('hidden'))showApp();else if(!user)showAuth()});
-async function loadChats(){if(!user)return;const {data,error}=await supabase.from('chats').select('id,title,updated_at').eq('user_id',user.id).order('updated_at',{ascending:false}).limit(40);if(error){console.error(error);return}$('#history').innerHTML='';(data||[]).forEach(item=>{const b=document.createElement('button');b.textContent=item.title;b.className=item.id===activeId?'active':'';b.onclick=()=>openChat(item.id);$('#history').append(b)})}
-async function openChat(id){const {data,error}=await supabase.from('chats').select('*').eq('id',id).single();if(error)return;activeId=id;conversation=data.messages||[];renderMessages();await loadChats()}
-function renderMessages(){const box=$('#messages');box.innerHTML='';$('#welcome').classList.toggle('hidden',conversation.length>0);conversation.forEach(m=>addBubble(m.role,m.content));$('#chat').scrollTop=$('#chat').scrollHeight}
-function addBubble(role,text){$('#welcome').classList.add('hidden');const row=document.createElement('div');row.className='message '+(role==='user'?'user':'assistant');const av=document.createElement('div');av.className='avatar';av.textContent=role==='user'?'Du':'✦';const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;row.append(av,bubble);$('#messages').append(row);$('#chat').scrollTop=$('#chat').scrollHeight;return bubble}
-async function saveChat(){if(guestMode||!user)return;if(!activeId){const {data,error}=await supabase.from('chats').insert({user_id:user.id,title:conversation.find(m=>m.role==='user')?.content.slice(0,55)||'Neuer Chat',messages:conversation}).select('id').single();if(error)throw error;activeId=data.id}else{const title=conversation.find(m=>m.role==='user')?.content.slice(0,55)||'Neuer Chat';const {error}=await supabase.from('chats').update({messages:conversation,title,updated_at:new Date().toISOString()}).eq('id',activeId).eq('user_id',user.id);if(error)throw error}await loadChats()}
-async function send(){const input=$('#prompt'),q=input.value.trim();if(!q||busy)return;if(!user&&!guestMode)return;input.value='';input.style.height='42px';conversation.push({role:'user',content:q});addBubble('user',q);busy=true;$('#send').disabled=true;$('#status').textContent='● Antwort wird erstellt …';const pending=addBubble('assistant','DaNie AI denkt nach …');try{if(!AI_ENDPOINT)throw new Error('Der KI-Server ist noch nicht verbunden. Die Anmeldung und dein privater Chatverlauf funktionieren bereits. Für echte KI-Antworten muss AI_ENDPOINT in config.js auf einen sicheren Backend-Endpunkt zeigen.');const headers={'Content-Type':'application/json'};if(user&&supabase){const session=(await supabase.auth.getSession()).data.session;if(session?.access_token)headers.Authorization='Bearer '+session.access_token}const response=await fetch(AI_ENDPOINT,{method:'POST',headers,body:JSON.stringify({messages:conversation})});if(!response.ok)throw new Error('KI-Server antwortet mit HTTP '+response.status);const data=await response.json();const answer=data.reply||data.choices?.[0]?.message?.content;if(!answer)throw new Error('Unerwartetes Antwortformat des KI-Servers.');pending.textContent=answer;conversation.push({role:'assistant',content:answer})}catch(err){pending.textContent='⚠ '+err.message}if(user&&!guestMode){try{await saveChat()}catch(err){pending.textContent+='\n\nHinweis: Chat konnte nicht gespeichert werden: '+err.message}}finally{busy=false;$('#send').disabled=false;$('#status').textContent='● Verbunden';$('#chat').scrollTop=$('#chat').scrollHeight}}
-$('#send').onclick=send;$('#prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});$('#prompt').addEventListener('input',e=>{e.target.style.height='42px';e.target.style.height=Math.min(e.target.scrollHeight,170)+'px'});
-$('#newChat').onclick=()=>{activeId=null;conversation=[];renderMessages();$('#prompt').focus()};document.querySelectorAll('.suggestion').forEach(b=>b.onclick=()=>{$('#prompt').value=b.textContent.replace(/^\S+\s*/,'');send()});
-await refreshSession();
+let guestMode=true,activeId=null,conversation=[],busy=false;
+function showApp(){
+  $('#authView').classList.add('hidden');
+  $('#appView').classList.remove('hidden');
+  $('#userEmail').textContent='Gastmodus';
+  $('#history').innerHTML='<div style="padding:10px;color:#7f8da7;font-size:12px">Gastmodus – kein Verlauf wird gespeichert.</div>';
+  $('#status').textContent='● Gastmodus · kein Verlauf';
+}
+function renderMessages(){
+  $('#messages').innerHTML='';
+  $('#welcome').classList.toggle('hidden',conversation.length>0);
+  conversation.forEach(m=>addBubble(m.role,m.content));
+  $('#chat').scrollTop=$('#chat').scrollHeight;
+}
+function addBubble(role,text){
+  $('#welcome').classList.add('hidden');
+  const row=document.createElement('div');row.className='message '+(role==='user'?'user':'assistant');
+  const av=document.createElement('div');av.className='avatar';av.textContent=role==='user'?'Du':'✦';
+  const bubble=document.createElement('div');bubble.className='bubble';bubble.textContent=text;
+  row.append(av,bubble);$('#messages').append(row);$('#chat').scrollTop=$('#chat').scrollHeight;return bubble;
+}
+async function send(){
+  const input=$('#prompt'),q=input.value.trim();
+  if(!q||busy)return;
+  input.value='';input.style.height='42px';
+  conversation.push({role:'user',content:q});addBubble('user',q);
+  busy=true;$('#send').disabled=true;$('#status').textContent='● Antwort wird erstellt …';
+  const pending=addBubble('assistant','DaNie AI denkt nach …');
+  try{
+    if(!AI_ENDPOINT) throw new Error('Der KI-Dienst ist noch nicht verbunden. Supabase wird nicht benötigt. Für echte KI-Antworten muss AI_ENDPOINT in config.js auf einen KI-Backend-Endpunkt zeigen.');
+    const response=await fetch(AI_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation})});
+    if(!response.ok)throw new Error('KI-Server antwortet mit HTTP '+response.status);
+    const data=await response.json();
+    const answer=data.reply||data.choices?.[0]?.message?.content;
+    if(!answer)throw new Error('Unerwartetes Antwortformat des KI-Servers.');
+    pending.textContent=answer;conversation.push({role:'assistant',content:answer});
+  }catch(err){pending.textContent='⚠ '+err.message;}
+  finally{busy=false;$('#send').disabled=false;$('#status').textContent='● Gastmodus · kein Verlauf';$('#chat').scrollTop=$('#chat').scrollHeight;}
+}
+$('#logout').textContent='Neu starten';
+$('#logout').onclick=()=>{conversation=[];activeId=null;renderMessages();$('#prompt').value='';};
+$('#newChat').onclick=()=>{conversation=[];activeId=null;renderMessages();$('#prompt').focus();};
+$('#send').onclick=send;
+$('#prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
+$('#prompt').addEventListener('input',e=>{e.target.style.height='42px';e.target.style.height=Math.min(e.target.scrollHeight,170)+'px';});
+document.querySelectorAll('.suggestion').forEach(b=>b.onclick=()=>{$('#prompt').value=b.textContent.replace(/^\\S+\\s*/,'');send();});
+showApp();
 </script></body></html>
