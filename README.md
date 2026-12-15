@@ -1,38 +1,46 @@
 # DaNie AI
 
-A modern guest-first AI chat interface powered by the OpenAI API. No Supabase account or chat database is required. Guest conversations exist only in the current browser session and are not saved.
+A modern guest-first AI chat interface. No Supabase account or chat database is required. Guest conversations exist only in the current browser session and are not saved.
 
-## OpenAI connection (required for live AI replies)
+## AI providers
 
-The repository includes a Cloudflare Worker proxy in `worker/index.js`. It sends chat messages to OpenAI's Responses API. The OpenAI API key stays on the server and must never be placed in `index.html` or `config.js`.
+The Cloudflare Worker in `worker/index.js` supports two server-side providers:
 
-1. Have a parent/guardian or authorized adult manage the OpenAI API account, API key and billing. ChatGPT subscriptions and API usage are billed separately.
-2. Deploy this repository's Worker using Cloudflare Workers. The Worker entry point is `worker/index.js`; `wrangler.toml` is included.
-3. In the Worker settings, add a secret named `OPENAI_API_KEY` containing the API key. Do not commit the key to GitHub.
-4. Copy the deployed Worker URL (it ends in `.workers.dev`).
-5. Edit `config.js` and replace `https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev` with that exact Worker URL.
-6. Redeploy or reload the website.
+- **OpenAI** (default): uses the OpenAI Responses API.
+- **Claude**: uses the Anthropic Messages API. This is the developer API, not an embedded login to claude.ai.
 
-The browser sends `{ "messages": [...] }` to the Worker. The Worker returns `{ "reply": "..." }`.
+The frontend always sends `{ "messages": [...] }` to the Worker and receives `{ "reply": "..." }`. The API key remains on the server.
 
-## Important
+## Setup
 
-- A ChatGPT Plus/Free subscription does not automatically provide API access or API credits. API usage is billed separately by OpenAI.
-- Keep the API key only in the Worker secret store.
-- The Worker endpoint is publicly reachable. Before sharing the app widely, add request rate limiting and usage limits to prevent unexpected API charges.
-- Guest chat history is not persisted. Refreshing or closing the page clears the conversation.
-- No Supabase configuration is needed.
+A parent/guardian or authorized adult must manage the provider developer account, API key and billing. Do not share API keys in chat, commit them to GitHub, or place them in `index.html` or `config.js`. API access and billing are separate from consumer ChatGPT or Claude subscriptions.
 
-## Deploying the Worker
+1. Deploy the Worker with Cloudflare Workers. The entry point is `worker/index.js`; `wrangler.toml` is included.
+2. In `config.js`, replace the placeholder `AI_ENDPOINT` with the deployed Worker URL ending in `.workers.dev`.
+3. Choose the provider using a Cloudflare Worker environment variable named `AI_PROVIDER`:
+   - `openai` (default): add the Worker secret `OPENAI_API_KEY`.
+   - `claude`: add the Worker secret `ANTHROPIC_API_KEY`.
+4. Optional model overrides: `OPENAI_MODEL` or `ANTHROPIC_MODEL`.
+5. Deploy or redeploy the Worker and publish/reload the website.
 
-Install Wrangler and authenticate with the Cloudflare account that will host the Worker, then from the repository root run:
+For example, the adult managing the Cloudflare deployment can run:
 
 ```bash
 npx wrangler secret put OPENAI_API_KEY
+# OR, when using Claude:
+npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler deploy
 ```
 
-After deployment, set `AI_ENDPOINT` in `config.js` to the Worker URL and publish the updated site.
+Set `AI_PROVIDER=claude` in the Worker environment to select Claude. If that variable is omitted, the Worker uses OpenAI.
+
+## Important
+
+- A ChatGPT subscription does not automatically provide OpenAI API access or API credits. Claude consumer subscriptions likewise are not the Claude API.
+- Keep provider keys only in the Worker secret store.
+- The Worker endpoint is publicly reachable. Before sharing the app widely, add request rate limiting and usage limits to prevent unexpected API charges.
+- Guest chat history is not persisted. Refreshing or closing the page clears the conversation.
+- No Supabase configuration is needed.
 
 ## Features
 
@@ -40,5 +48,5 @@ After deployment, set `AI_ENDPOINT` in `config.js` to the Worker URL and publish
 - Guest access without registration
 - No Supabase dependency
 - No saved chat history
-- OpenAI Responses API integration through a server-side Worker
-- API key kept out of public frontend code
+- OpenAI and Claude API support through a server-side Worker
+- Provider keys kept out of public frontend code
