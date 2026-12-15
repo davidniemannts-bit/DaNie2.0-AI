@@ -1,52 +1,42 @@
 # DaNie AI
 
-A modern guest-first AI chat interface. No Supabase account or chat database is required. Guest conversations exist only in the current browser session and are not saved.
+Moderne, gastbasierte KI-Chatoberfläche. Es ist kein Supabase-Konto und keine Chat-Datenbank erforderlich. Gast-Unterhaltungen bleiben nur im aktuellen Browser und werden nicht gespeichert.
 
-## AI providers
+## KI-Anbindung
 
-The Cloudflare Worker in `worker/index.js` supports two server-side providers:
+DaNie AI verwendet **Google Gemini** über einen serverseitigen Cloudflare Worker. Standardmodell: `gemini-2.5-flash`.
 
-- **OpenAI** (default): uses the OpenAI Responses API.
-- **Claude**: uses the Anthropic Messages API. This is the developer API, not an embedded login to claude.ai.
+- Der Browser sendet Chatnachrichten an den Worker.
+- Der Worker ruft die Gemini API auf.
+- Der API-Schlüssel bleibt als Cloudflare Worker Secret auf dem Server und gehört niemals in GitHub, `index.html` oder `config.js`.
+- Ein GET-Aufruf der Worker-Adresse liefert einen Health-Check.
 
-The chat header includes a provider selector for **Claude** or **ChatGPT / OpenAI**. The frontend sends `{ "provider": "claude" | "openai", "messages": [...] }` to the Worker and receives `{ "reply": "..." }`. The API key remains on the server. A GET request to the Worker URL returns a small health-check response.
+## Kosten und Kontoverwaltung
 
-## Setup
+Google bietet für ausgewählte Gemini-Modelle eine kostenlose API-Stufe mit Limits. Verfügbarkeit und Kontingente können sich ändern; die kostenlose Stufe ist nicht unbegrenzt. Google weist darauf hin, dass Inhalte der kostenlosen Stufe zur Verbesserung von Produkten verwendet werden können. Ein erwachsener Elternteil/Erziehungsberechtigter muss das Entwicklerkonto und den API-Schlüssel verwalten und die Bedingungen prüfen.
 
-A parent/guardian or authorized adult must manage the provider developer account, API key and billing. Do not share API keys in chat, commit them to GitHub, or place them in `index.html` or `config.js`. API access and billing are separate from consumer ChatGPT or Claude subscriptions.
+## Einrichtung durch einen Erwachsenen
 
-1. Deploy the Worker with Cloudflare Workers. The entry point is `worker/index.js`; `wrangler.toml` is included.
-2. In `config.js`, replace the placeholder `AI_ENDPOINT` with the deployed Worker URL ending in `.workers.dev`.
-3. Add the secret for the provider(s) you want to use:
-   - `OPENAI_API_KEY` for ChatGPT / OpenAI.
-   - `ANTHROPIC_API_KEY` for Claude.
-4. Select Claude or ChatGPT / OpenAI directly in the chat header. Optional model overrides are `OPENAI_MODEL` or `ANTHROPIC_MODEL`.
-5. Deploy or redeploy the Worker and publish/reload the website.
+1. Einen Cloudflare Worker mit `worker/index.js` bereitstellen. `wrangler.toml` ist enthalten.
+2. In `config.js` die Platzhalter-URL durch die echte Worker-Adresse mit `.workers.dev` ersetzen.
+3. Den Gemini-Schlüssel ausschließlich als Worker Secret mit dem Namen `GEMINI_API_KEY` hinterlegen.
+4. Optional das Modell über `GEMINI_MODEL` überschreiben. Standard: `gemini-2.5-flash`.
+5. Worker und Website veröffentlichen bzw. neu laden.
 
-For example, the adult managing the Cloudflare deployment can run:
+Beispielbefehle für die erwachsene Person, die das Cloudflare-Projekt verwaltet:
 
 ```bash
-npx wrangler secret put OPENAI_API_KEY
-# OR, when using Claude:
-npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put GEMINI_API_KEY
 npx wrangler deploy
 ```
 
-If no provider is sent by the frontend, the Worker falls back to `AI_PROVIDER` and then OpenAI.
+Der Schlüssel wird beim Secret-Befehl interaktiv eingegeben. Er darf nicht in Chatnachrichten, GitHub-Dateien oder Frontend-Code eingefügt werden.
 
-## Important
+## Funktionen
 
-- A ChatGPT subscription does not automatically provide OpenAI API access or API credits. Claude consumer subscriptions likewise are not the Claude API.
-- Keep provider keys only in the Worker secret store.
-- The Worker endpoint is publicly reachable. Before sharing the app widely, add request rate limiting and usage limits to prevent unexpected API charges.
-- Guest chat history is not persisted. Refreshing or closing the page clears the conversation.
-- No Supabase configuration is needed.
-
-## Features
-
-- Modern responsive chat interface
-- Guest access without registration
-- No Supabase dependency
-- No saved chat history
-- OpenAI and Claude API support through a server-side Worker
-- Provider keys kept out of public frontend code
+- Moderne responsive Chatoberfläche
+- Gastzugang ohne Registrierung
+- Kein Supabase erforderlich
+- Kein gespeicherter Chatverlauf
+- Gemini API über einen sicheren Worker-Proxy
+- API-Schlüssel bleibt serverseitig
